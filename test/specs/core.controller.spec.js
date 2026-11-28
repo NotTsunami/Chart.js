@@ -2497,6 +2497,78 @@ describe('Chart', function() {
     });
   });
 
+  describe('dataset meta lookup', function() {
+    let chart;
+
+    beforeEach(function() {
+      chart = acquireChart({
+        type: 'line',
+        data: {
+          labels: ['a', 'b'],
+          datasets: [
+            {label: 'a', data: [1, 2]}
+          ]
+        }
+      });
+    });
+
+    it('should find the meta of datasets added since the last update', function() {
+      const b = {label: 'b', data: [3, 4]};
+      const c = {label: 'c', data: [5, 6]};
+      chart.data.datasets.push(b, c);
+      chart.setDatasetVisibility(2, false);
+      chart.update();
+
+      expect(chart.getDatasetMeta(1)._dataset).toBe(b);
+      expect(chart.getDatasetMeta(2)._dataset).toBe(c);
+      expect(chart.isDatasetVisible(1)).toBe(true);
+      expect(chart.isDatasetVisible(2)).toBe(false);
+    });
+
+    it('should find the meta by dataset when a dataset is inserted before the update', function() {
+      const first = chart.data.datasets[0];
+      const inserted = {label: 'inserted', data: [3, 4]};
+      chart.data.datasets.unshift(inserted);
+      chart.setDatasetVisibility(0, false);
+      chart.update();
+
+      expect(chart.getDatasetMeta(0)._dataset).toBe(inserted);
+      expect(chart.getDatasetMeta(1)._dataset).toBe(first);
+      expect(chart.isDatasetVisible(0)).toBe(false);
+      expect(chart.isDatasetVisible(1)).toBe(true);
+    });
+
+    it('should find the meta by dataset when a dataset is removed before the update', function() {
+      chart.data.datasets.push({label: 'b', data: [3, 4]});
+      chart.update();
+      chart.hide(0);
+      chart.data.datasets.shift();
+
+      expect(chart.isDatasetVisible(0)).toBe(true);
+    });
+
+    it('should not leave listeners on the data of removed datasets', function() {
+      const data = [1, 2];
+      for (let i = 0; i < 50; i++) {
+        chart.data.datasets = [{label: 'a', data}];
+        chart.update();
+      }
+
+      expect(data._chartjs.listeners.length).toBe(1);
+    });
+
+    it('should not leave listeners on the data of replaced datasets', function() {
+      const data = chart.data.datasets[0].data;
+      expect(data._chartjs.listeners.length).toBe(1);
+
+      chart.data.datasets[0] = {label: 'b', data: [3, 4]};
+      chart.update();
+
+      expect(data._chartjs).toBeUndefined();
+      expect(chart.data.datasets[0].data._chartjs.listeners.length).toBe(1);
+    });
+  });
+
   describe('_destroyDatasetMeta', function() {
     let chart;
 

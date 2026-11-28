@@ -153,6 +153,7 @@ class Chart {
     this._aspectRatio = this.aspectRatio;
     this._layers = [];
     this._metasets = [];
+    this._metasetByDataset = new Map();
     this._stacks = undefined;
     this.boxes = [];
     this.currentDevicePixelRatio = undefined;
@@ -409,8 +410,9 @@ class Chart {
     if (metasets.length > datasets.length) {
       delete this._stacks;
     }
+    const referenced = new Set(datasets);
     metasets.forEach((meta, index) => {
-      if (datasets.filter(x => x === meta._dataset).length === 0) {
+      if (!referenced.has(meta._dataset)) {
         this._destroyDatasetMeta(index);
       }
     });
@@ -902,7 +904,7 @@ class Chart {
   getDatasetMeta(datasetIndex) {
     const dataset = this.data.datasets[datasetIndex];
     const metasets = this._metasets;
-    let meta = metasets.filter(x => x && x._dataset === dataset).pop();
+    let meta = this._metasetByDataset.get(dataset);
 
     if (!meta) {
       meta = {
@@ -920,6 +922,7 @@ class Chart {
         _sorted: false
       };
       metasets.push(meta);
+      this._metasetByDataset.set(dataset, meta);
     }
 
     return meta;
@@ -991,8 +994,13 @@ class Chart {
 	 */
   _destroyDatasetMeta(datasetIndex) {
     const meta = this._metasets[datasetIndex];
-    if (meta && meta.controller) {
-      meta.controller._destroy();
+    if (meta) {
+      if (meta.controller) {
+        meta.controller._destroy();
+      }
+      if (this._metasetByDataset.get(meta._dataset) === meta) {
+        this._metasetByDataset.delete(meta._dataset);
+      }
     }
     delete this._metasets[datasetIndex];
   }
